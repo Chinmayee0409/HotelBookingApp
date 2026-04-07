@@ -1,16 +1,19 @@
 /**
- * Use Case 10: Booking Cancellation & Inventory Rollback
+ * Use Case 12: Data Persistence & System Recovery
  * Book My Stay App
- * Version 10.1
+ * Version 12.1
  *
  * @author Chinmayee0409
  */
 
+import java.io.*;
 import java.util.*;
 
 
 /* Reservation Class */
-class Reservation {
+class Reservation implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private String reservationId;
     private String guestName;
@@ -36,65 +39,123 @@ class Reservation {
     public String getRoomType() {
         return roomType;
     }
+
+    public String toString() {
+
+        return reservationId + " - "
+                + guestName + " - "
+                + roomType;
+    }
 }
 
 
-/* Room Inventory */
-class RoomInventory {
+/* System State Class */
+class SystemState implements Serializable {
 
-    private Map<String, Integer> inventory;
+    private static final long serialVersionUID = 1L;
 
-    public RoomInventory() {
+    Map<String, Integer> inventory;
+    Map<String, Reservation> bookings;
 
-        inventory = new HashMap<>();
+    public SystemState(
+            Map<String, Integer> inventory,
+            Map<String, Reservation> bookings) {
 
-        inventory.put("Single", 2);
-        inventory.put("Double", 2);
-        inventory.put("Suite", 1);
+        this.inventory = inventory;
+        this.bookings = bookings;
     }
+}
 
-    public boolean isAvailable(String roomType) {
 
-        return inventory.getOrDefault(roomType, 0) > 0;
-    }
+/* Persistence Service */
+class PersistenceService {
 
-    public void allocate(String roomType) {
+    private static final String FILE_NAME =
+            "booking_state.ser";
 
-        inventory.put(roomType,
-                inventory.get(roomType) - 1);
-    }
+    public static void save(SystemState state) {
 
-    public void release(String roomType) {
+        try (ObjectOutputStream out =
+                     new ObjectOutputStream(
+                             new FileOutputStream(FILE_NAME))) {
 
-        inventory.put(roomType,
-                inventory.get(roomType) + 1);
-    }
-
-    public void displayInventory() {
-
-        System.out.println("\nCurrent Inventory");
-
-        for (String room : inventory.keySet()) {
+            out.writeObject(state);
 
             System.out.println(
-                    room + " : "
-                            + inventory.get(room));
+                    "System State Saved Successfully");
+
+        } catch (Exception e) {
+
+            System.out.println(
+                    "Error Saving State : "
+                            + e.getMessage());
+        }
+    }
+
+
+    public static SystemState load() {
+
+        try (ObjectInputStream in =
+                     new ObjectInputStream(
+                             new FileInputStream(FILE_NAME))) {
+
+            System.out.println(
+                    "System State Restored Successfully");
+
+            return (SystemState) in.readObject();
+
+        } catch (Exception e) {
+
+            System.out.println(
+                    "No Previous Data Found. Starting Fresh");
+
+            return null;
         }
     }
 }
 
 
-/* Booking History */
-class BookingHistory {
+/* Booking System */
+class BookingSystem {
 
-    private Map<String, Reservation> bookings;
+    Map<String, Integer> inventory;
+    Map<String, Reservation> bookings;
 
-    public BookingHistory() {
+    public BookingSystem() {
 
-        bookings = new HashMap<>();
+        SystemState state =
+                PersistenceService.load();
+
+        if (state != null) {
+
+            inventory = state.inventory;
+            bookings = state.bookings;
+
+        } else {
+
+            inventory = new HashMap<>();
+            bookings = new HashMap<>();
+
+            inventory.put("Single", 2);
+            inventory.put("Double", 2);
+            inventory.put("Suite", 1);
+        }
     }
 
-    public void addBooking(Reservation r) {
+
+    public void book(Reservation r) {
+
+        if (inventory.getOrDefault(
+                r.getRoomType(), 0) <= 0) {
+
+            System.out.println(
+                    "No Rooms Available");
+            return;
+        }
+
+        inventory.put(
+                r.getRoomType(),
+                inventory.get(r.getRoomType()) - 1);
 
         bookings.put(
                 r.getReservationId(), r);
@@ -104,184 +165,72 @@ class BookingHistory {
                         + r.getReservationId());
     }
 
-    public Reservation getBooking(
-            String reservationId) {
 
-        return bookings.get(reservationId);
-    }
+    public void display() {
 
-    public void removeBooking(
-            String reservationId) {
-
-        bookings.remove(reservationId);
-    }
-
-    public void displayBookings() {
-
-        System.out.println("\nActive Bookings");
+        System.out.println("\nBookings");
 
         for (Reservation r :
                 bookings.values()) {
 
-            System.out.println(
-                    r.getReservationId()
-                            + " - "
-                            + r.getGuestName()
-                            + " - "
-                            + r.getRoomType());
-        }
-    }
-}
-
-
-/* Booking Service */
-class BookingService {
-
-    private RoomInventory inventory;
-    private BookingHistory history;
-
-    public BookingService(
-            RoomInventory inventory,
-            BookingHistory history) {
-
-        this.inventory = inventory;
-        this.history = history;
-    }
-
-    public void book(Reservation reservation) {
-
-        System.out.println("\nProcessing Booking...");
-
-        if (!inventory.isAvailable(
-                reservation.getRoomType())) {
-
-            System.out.println(
-                    "Booking Failed : No Rooms Available");
-
-            return;
+            System.out.println(r);
         }
 
-        inventory.allocate(
-                reservation.getRoomType());
+        System.out.println("\nInventory");
 
-        history.addBooking(reservation);
-    }
-}
-
-
-/* Cancellation Service */
-class CancellationService {
-
-    private RoomInventory inventory;
-    private BookingHistory history;
-    private Stack<String> rollbackStack;
-
-    public CancellationService(
-            RoomInventory inventory,
-            BookingHistory history) {
-
-        this.inventory = inventory;
-        this.history = history;
-        rollbackStack = new Stack<>();
-    }
-
-    public void cancel(String reservationId) {
-
-        System.out.println("\nProcessing Cancellation...");
-
-        Reservation reservation =
-                history.getBooking(reservationId);
-
-        if (reservation == null) {
+        for (String room :
+                inventory.keySet()) {
 
             System.out.println(
-                    "Cancellation Failed : Reservation Not Found");
-
-            return;
+                    room + " : "
+                            + inventory.get(room));
         }
-
-        rollbackStack.push(
-                reservation.getReservationId());
-
-        inventory.release(
-                reservation.getRoomType());
-
-        history.removeBooking(
-                reservation.getReservationId());
-
-        System.out.println(
-                "Booking Cancelled : "
-                        + reservationId);
     }
 
-    public void showRollbackStack() {
 
-        System.out.println(
-                "\nRollback Stack : "
-                        + rollbackStack);
+    public void save() {
+
+        SystemState state =
+                new SystemState(
+                        inventory, bookings);
+
+        PersistenceService.save(state);
     }
 }
 
 
 /* Main Class */
-public class UseCase10BookingCancellation {
+public class UseCase12DataPersistenceRecovery {
 
     public static void main(String[] args) {
 
         System.out.println("=================================");
-        System.out.println("Book My Stay App - Version 10.1");
-        System.out.println("Booking Cancellation & Rollback");
+        System.out.println("Book My Stay App - Version 12.1");
+        System.out.println("Data Persistence & Recovery");
         System.out.println("=================================");
 
 
-        RoomInventory inventory =
-                new RoomInventory();
-
-        BookingHistory history =
-                new BookingHistory();
-
-        BookingService bookingService =
-                new BookingService(
-                        inventory, history);
-
-        CancellationService cancelService =
-                new CancellationService(
-                        inventory, history);
+        BookingSystem system =
+                new BookingSystem();
 
 
-        // Bookings
-        bookingService.book(
+        system.book(
                 new Reservation(
-                        "RES101",
+                        "RES201",
                         "Rahul",
                         "Single"));
 
-        bookingService.book(
+        system.book(
                 new Reservation(
-                        "RES102",
+                        "RES202",
                         "Priya",
                         "Double"));
 
-        bookingService.book(
-                new Reservation(
-                        "RES103",
-                        "Arjun",
-                        "Suite"));
+
+        system.display();
 
 
-        history.displayBookings();
-        inventory.displayInventory();
-
-
-        // Cancellation
-        cancelService.cancel("RES102");
-
-        cancelService.cancel("RES999"); // invalid
-
-
-        history.displayBookings();
-        inventory.displayInventory();
-
-        cancelService.showRollbackStack();
+        // Save Before Exit
+        system.save();
     }
 }
