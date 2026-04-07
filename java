@@ -1,27 +1,30 @@
-public class java {
+public class UseCase5BookingRequestQueue {
 
     public static void main(String[] args) {
 
-        System.out.println("=================================");
-        System.out.println("Book My Stay App - Version 4.1");
-        System.out.println("Room Search & Availability");
-        System.out.println("=================================");
+        System.out.println("===================================");
+        System.out.println("Book My Stay App - Version 5.1");
+        System.out.println("Booking Request Queue (FIFO)");
+        System.out.println("===================================");
 
-        // Create Inventory
-        RoomInventory inventory = new RoomInventory();
+        // Create Booking Queue
+        BookingRequestQueue queue = new BookingRequestQueue();
 
-        // Create Room List
-        List<Room> rooms = new ArrayList<>();
+        // Create Reservations
+        Reservation r1 = new Reservation("Rahul", "Single Room");
+        Reservation r2 = new Reservation("Priya", "Double Room");
+        Reservation r3 = new Reservation("Arjun", "Suite Room");
 
-        rooms.add(new SingleRoom());
-        rooms.add(new DoubleRoom());
-        rooms.add(new SuiteRoom());
+        // Add Requests
+        queue.addRequest(r1);
+        queue.addRequest(r2);
+        queue.addRequest(r3);
 
-        // Create Search Service
-        RoomSearchService search = new RoomSearchService(inventory);
+        // Display Queue
+        queue.displayRequests();
 
-        // Search Available Rooms
-        search.searchAvailableRooms(rooms);
+        // Show Next Request
+        System.out.println("\nNext Request to Process:");
+        queue.getNextRequest().displayReservation();
     }
 }
-Compile Prog
